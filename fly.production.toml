@@ -1,0 +1,52 @@
+# Keylo signing service (Documenso) — production.
+#
+# App    : keylo-documenso (not created yet: `fly apps create keylo-documenso`)
+# Deploy : fly deploy --config fly.production.toml --remote-only   (never from CI on a tag)
+#
+# Variables below are public and identical on every machine. Everything else is a
+# Fly secret (see deploy/keylo/env.production.example): database URLs, NEXTAUTH_SECRET,
+# encryption keys, storage keys, SMTP credentials, signing certificate and passphrase.
+# Nothing in this file is a secret; do not add one.
+
+app = "keylo-documenso"
+primary_region = "fra"
+
+[build]
+  dockerfile = "docker/Dockerfile"
+
+[env]
+  NODE_ENV = "production"
+  PORT = "3000"
+  NEXT_PUBLIC_WEBAPP_URL = "https://sign.keylo.fr"
+  NEXT_PRIVATE_INTERNAL_WEBAPP_URL = "https://sign.keylo.fr"
+  KEYLO_PHONE_SIGNING_ENABLED = "true"
+  NEXT_PUBLIC_DISABLE_SIGNUP = "true"
+  NEXT_PUBLIC_UPLOAD_TRANSPORT = "s3"
+  NEXT_PRIVATE_UPLOAD_BUCKET = "keylo-documenso-production"
+  NEXT_PRIVATE_UPLOAD_FORCE_PATH_STYLE = "true"
+  NEXT_PRIVATE_SIGNING_TRANSPORT = "local"
+  NEXT_PRIVATE_SMTP_TRANSPORT = "smtp-auth"
+  NEXT_PRIVATE_SMTP_PORT = "587"
+  NEXT_PRIVATE_SMTP_SECURE = "false"
+  NEXT_PRIVATE_SMTP_FROM_NAME = "Reylo"
+  NEXT_PRIVATE_SMTP_FROM_ADDRESS = "noreply@reylo.fr"
+
+[http_service]
+  internal_port = 3000
+  force_https = true
+  # Production keeps a warm machine: a signer who opens a link never waits for a cold start.
+  auto_stop_machines = "off"
+  auto_start_machines = true
+  min_machines_running = 1
+  processes = ["app"]
+
+  [[http_service.checks]]
+    interval = "15s"
+    timeout = "5s"
+    grace_period = "60s"
+    method = "GET"
+    path = "/api/health"
+
+[[vm]]
+  size = "shared-cpu-2x"
+  memory = "2gb"

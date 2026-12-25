@@ -45,7 +45,8 @@ Requirements:
 - S3-compatible storage (or database storage for a small staging instance).
 - SMTP with a verified sending domain.
 - A signing certificate (`.p12`) mounted as a secret.
-- HTTPS on `sign.staging.reylo.fr`.
+- HTTPS on `sign-staging.reylo.fr` (a dotted `sign.staging.reylo.fr` is impossible:
+  `staging.reylo.fr` is a CNAME at Vercel, RFC 1034 §3.6.2).
 - The webhook URL must be reachable from Documenso:
   `https://api.staging.reylo.fr/api/signatures/webhook`.
 
@@ -53,23 +54,36 @@ On the Reylo API:
 
 ```dotenv
 SIGNATURE_PROVIDER=documenso
-DOCUMENSO_URL=https://sign.staging.reylo.fr
+DOCUMENSO_URL=https://sign-staging.reylo.fr
 DOCUMENSO_API_KEY=<staging token>
 DOCUMENSO_WEBHOOK_SECRET=<staging secret>
 ```
 
 ## Production
 
-Use `env.production.example` as the variable list. Apply the same requirements
-as staging, plus:
+Use `env.production.example` as the variable list and `fly.production.toml` as the
+Fly configuration (app `keylo-documenso`, region `fra`, a warm machine). Apply the
+same requirements as staging, plus:
 
-- Managed PostgreSQL with point-in-time recovery.
+- A production database of its own (not the staging project), managed PostgreSQL
+  with point-in-time recovery. Migrations run with the direct/session URL.
 - S3 versioning and a retention policy for signed PDFs, audit logs and
-  certificates.
-- A dedicated signing certificate stored in a secret manager.
-- SMTP with SPF, DKIM and DMARC.
+  certificates, on a bucket and a key pair that staging never sees.
+- A dedicated signing certificate (`.p12`), its base64 in
+  `NEXT_PRIVATE_SIGNING_LOCAL_FILE_CONTENTS` (Fly secret) and its passphrase in
+  `NEXT_PRIVATE_SIGNING_PASSPHRASE`. Keep an offline copy: a lost certificate
+  cannot be reissued for envelopes already signed.
+- SMTP at Brevo (`smtp-relay.brevo.com`, port 587, `NEXT_PRIVATE_SMTP_SECURE=false`
+  because 587 is STARTTLS) with an SMTP key of its own, sending from a domain
+  verified there (SPF, DKIM, DMARC): `noreply@reylo.fr`.
 - Monitoring on `/api/health` and the webhook delivery queue.
 - A documented incident response and key rotation procedure.
+- A DNS name for the service. `keylo.fr` is served by o2switch, not OVH: the record is
+  created there (`CNAME sign → keylo-documenso.fly.dev`), then
+  `fly certs add sign.keylo.fr --app keylo-documenso`.
+
+Never push a Git tag on this repository: `.github/workflows/deploy.yml` (upstream) runs
+on any tag and publishes the `release` branch.
 
 On the Reylo API:
 
@@ -79,6 +93,9 @@ DOCUMENSO_URL=https://sign.keylo.fr
 DOCUMENSO_API_KEY=<production token>
 DOCUMENSO_WEBHOOK_SECRET=<production secret>
 ```
+
+The production webhook, created in the Documenso UI, points to
+`https://api.reylo.fr/api/signatures/webhook` with the same secret.
 
 ## Multi-application reuse
 
