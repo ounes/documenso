@@ -142,8 +142,8 @@ missing, Documenso falls back to its own completion page.
 ## Production notes
 
 - **First account.** Sign-up is closed (`NEXT_PUBLIC_DISABLE_SIGNUP=true`). Create the first administrator
-  by opening sign-up for the time of one deployment (`fly secrets set NEXT_PUBLIC_DISABLE_SIGNUP=false`, then back to
-  `true`), or by an `INSERT` reviewed beforehand. Then create the API token and the webhook in the interface.
+  by opening sign-up for the time of one deployment (edit `NEXT_PUBLIC_DISABLE_SIGNUP` to `false` in `fly.production.toml`, deploy, then
+  back to `true` and deploy again; a Fly secret of the same name is not relied upon, its precedence over `[env]` is untested), or by an `INSERT` reviewed beforehand. Then create the API token and the webhook in the interface.
 - **Scale to zero.** The machine stops when idle: the first request after a quiet period waits for a cold start
   (migrations run at start). The Reylo API timeout towards `https://sign.reylo.fr` must exceed it. Test one full
   signature cycle after a long idle period before the go.
