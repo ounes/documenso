@@ -78,9 +78,9 @@ same requirements as staging, plus:
   verified there (SPF, DKIM, DMARC): `noreply@reylo.fr`.
 - Monitoring on `/api/health` and the webhook delivery queue.
 - A documented incident response and key rotation procedure.
-- A DNS name for the service. `keylo.fr` is served by o2switch, not OVH: the record is
-  created there (`CNAME sign → keylo-documenso.fly.dev`), then
-  `fly certs add sign.keylo.fr --app keylo-documenso`.
+- A DNS name for the service: `sign.reylo.fr`, in the OVH zone of `reylo.fr`
+  (`CNAME sign → keylo-documenso.fly.dev`), then
+  `fly certs add sign.reylo.fr --app keylo-documenso`.
 
 Never push a Git tag on this repository: `.github/workflows/deploy.yml` (upstream) runs
 on any tag and publishes the `release` branch.
@@ -89,7 +89,7 @@ On the Reylo API:
 
 ```dotenv
 SIGNATURE_PROVIDER=documenso
-DOCUMENSO_URL=https://sign.keylo.fr
+DOCUMENSO_URL=https://sign.reylo.fr
 DOCUMENSO_API_KEY=<production token>
 DOCUMENSO_WEBHOOK_SECRET=<production secret>
 ```
