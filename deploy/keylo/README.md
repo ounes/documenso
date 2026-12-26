@@ -62,7 +62,7 @@ DOCUMENSO_WEBHOOK_SECRET=<staging secret>
 ## Production
 
 Use `env.production.example` as the variable list and `fly.production.toml` as the
-Fly configuration (app `keylo-documenso`, region `fra`, a warm machine). Apply the
+Fly configuration (app `keylo-documenso`, region `fra`, scale to zero). Apply the
 same requirements as staging, plus:
 
 - A production database of its own (not the staging project), managed PostgreSQL
