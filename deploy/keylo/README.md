@@ -138,3 +138,19 @@ missing, Documenso falls back to its own completion page.
 - The signed PDF replaces the original file in Reylo and the old object is
   removed.
 - The Reylo signature credit is captured exactly once.
+
+## Production notes
+
+- **First account.** Sign-up is closed (`NEXT_PUBLIC_DISABLE_SIGNUP=true`). Create the first administrator
+  by opening sign-up for the time of one deployment (`fly secrets set NEXT_PUBLIC_DISABLE_SIGNUP=false`, then back to
+  `true`), or by an `INSERT` reviewed beforehand. Then create the API token and the webhook in the interface.
+- **Scale to zero.** The machine stops when idle: the first request after a quiet period waits for a cold start
+  (migrations run at start). The Reylo API timeout towards `https://sign.reylo.fr` must exceed it. Test one full
+  signature cycle after a long idle period before the go.
+- **Storage region.** `NEXT_PRIVATE_UPLOAD_REGION` is the region of the Supabase project. Upload and read one PDF
+  before the go.
+- **Staging SMTP.** `NEXT_PRIVATE_SMTP_SECURE` is a Fly secret on staging: check that it is `false` on port 587
+  (`true` makes the send fail), as the example does.
+- **Buckets.** Staging is `reylo-documenso-staging`, production `keylo-documenso-production`: align the production
+  name only if the bucket does not exist yet. Staging may keep a different path-style setting if it uses another
+  storage.

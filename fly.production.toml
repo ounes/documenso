@@ -24,6 +24,8 @@ primary_region = "fra"
   NEXT_PUBLIC_UPLOAD_TRANSPORT = "s3"
   NEXT_PRIVATE_UPLOAD_BUCKET = "keylo-documenso-production"
   NEXT_PRIVATE_UPLOAD_FORCE_PATH_STYLE = "true"
+  # Region of the Supabase project (signature of S3 requests); Documenso defaults to us-east-1.
+  NEXT_PRIVATE_UPLOAD_REGION = "eu-central-1"
   NEXT_PRIVATE_SIGNING_TRANSPORT = "local"
   NEXT_PRIVATE_SMTP_TRANSPORT = "smtp-auth"
   NEXT_PRIVATE_SMTP_PORT = "587"
