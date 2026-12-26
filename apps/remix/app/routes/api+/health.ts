@@ -3,9 +3,12 @@ import { prisma } from '@documenso/prisma';
 
 type CheckStatus = 'ok' | 'warning' | 'error';
 
+/** Au-delà, la base est comptée en échec : le contrôle répond vite plutôt que de rester suspendu. */
+const DATABASE_CHECK_TIMEOUT_MS = 4000;
+
 export const loader = async () => {
   const checks: {
-    database: { status: CheckStatus };
+    database: { status: CheckStatus; latencyMs?: number };
     certificate: { status: CheckStatus };
   } = {
     database: { status: 'ok' },
@@ -14,10 +17,16 @@ export const loader = async () => {
 
   let overallStatus: CheckStatus = 'ok';
 
+  const startedAt = Date.now();
+
   try {
-    await prisma.$queryRaw`SELECT 1`;
+    await Promise.race([
+      prisma.$queryRaw`SELECT 1`,
+      new Promise((_, reject) => setTimeout(() => reject(new Error('database timeout')), DATABASE_CHECK_TIMEOUT_MS)),
+    ]);
+    checks.database = { status: 'ok', latencyMs: Date.now() - startedAt };
   } catch {
-    checks.database = { status: 'error' };
+    checks.database = { status: 'error', latencyMs: Date.now() - startedAt };
     overallStatus = 'error';
   }
 

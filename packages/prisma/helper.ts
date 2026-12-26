@@ -44,5 +44,30 @@ export const getDatabaseUrl = () => {
     process.env.NEXT_PRIVATE_DATABASE_URL = url.toString().replace('https://', 'postgres://');
   }
 
-  return process.env.NEXT_PRIVATE_DATABASE_URL;
+  return withPoolSettings(process.env.NEXT_PRIVATE_DATABASE_URL);
+};
+
+/**
+ * Taille du pool Prisma et délai d'attente d'une connexion, posés par variables d'environnement
+ * (`fly.toml`) tant que l'URL ne les fixe pas elle-même.
+ *
+ * Sans réglage, Prisma retient `nombre de processeurs × 2 + 1` connexions, soit 3 sur une machine
+ * partagée à un cœur, et attend 10 s : deux ou trois requêtes lentes épuisent alors le pool
+ * (`P2024`), le contrôle de santé échoue et Fly retire la machine. Les valeurs retenues par Keylo
+ * (10 connexions, 20 s) sont justifiées dans `deploy/POOL.md`.
+ */
+export const withPoolSettings = (rawUrl: string): string => {
+  const url = new URL(rawUrl.replace(/^postgres(ql)?:\/\//, 'https://'));
+  const limit = Number(process.env.KEYLO_DB_CONNECTION_LIMIT);
+  const timeout = Number(process.env.KEYLO_DB_POOL_TIMEOUT);
+
+  if (Number.isInteger(limit) && limit > 0 && !url.searchParams.has('connection_limit')) {
+    url.searchParams.set('connection_limit', String(limit));
+  }
+
+  if (Number.isInteger(timeout) && timeout > 0 && !url.searchParams.has('pool_timeout')) {
+    url.searchParams.set('pool_timeout', String(timeout));
+  }
+
+  return url.toString().replace('https://', 'postgres://');
 };
