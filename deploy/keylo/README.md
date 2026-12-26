@@ -66,7 +66,8 @@ Fly configuration (app `keylo-documenso`, region `fra`, scale to zero). Apply th
 same requirements as staging, plus:
 
 - A production database of its own (not the staging project), managed PostgreSQL
-  with point-in-time recovery. Migrations run with the direct/session URL.
+  (point-in-time recovery on a paid plan; on the Free plan the nightly export of the Reylo repository dumps it).
+  Migrations run with the direct/session URL.
 - S3 versioning and a retention policy for signed PDFs, audit logs and
   certificates, on a bucket and a key pair that staging never sees.
 - A dedicated signing certificate (`.p12`), its base64 in
