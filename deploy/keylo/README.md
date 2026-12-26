@@ -45,7 +45,8 @@ Requirements:
 - S3-compatible storage (or database storage for a small staging instance).
 - SMTP with a verified sending domain.
 - A signing certificate (`.p12`) mounted as a secret.
-- HTTPS on `sign.staging.reylo.fr`.
+- HTTPS on `sign-staging.reylo.fr` (a dotted `sign.staging.reylo.fr` is impossible:
+  `staging.reylo.fr` is a CNAME at Vercel, RFC 1034 §3.6.2).
 - The webhook URL must be reachable from Documenso:
   `https://api.staging.reylo.fr/api/signatures/webhook`.
 
@@ -53,32 +54,49 @@ On the Reylo API:
 
 ```dotenv
 SIGNATURE_PROVIDER=documenso
-DOCUMENSO_URL=https://sign.staging.reylo.fr
+DOCUMENSO_URL=https://sign-staging.reylo.fr
 DOCUMENSO_API_KEY=<staging token>
 DOCUMENSO_WEBHOOK_SECRET=<staging secret>
 ```
 
 ## Production
 
-Use `env.production.example` as the variable list. Apply the same requirements
-as staging, plus:
+Use `env.production.example` as the variable list and `fly.production.toml` as the
+Fly configuration (app `keylo-documenso`, region `fra`, scale to zero). Apply the
+same requirements as staging, plus:
 
-- Managed PostgreSQL with point-in-time recovery.
+- A production database of its own (not the staging project), managed PostgreSQL
+  (point-in-time recovery on a paid plan; on the Free plan the nightly export of the Reylo repository dumps it).
+  Migrations run with the direct/session URL.
 - S3 versioning and a retention policy for signed PDFs, audit logs and
-  certificates.
-- A dedicated signing certificate stored in a secret manager.
-- SMTP with SPF, DKIM and DMARC.
+  certificates, on a bucket and a key pair that staging never sees.
+- A dedicated signing certificate (`.p12`), its base64 in
+  `NEXT_PRIVATE_SIGNING_LOCAL_FILE_CONTENTS` (Fly secret) and its passphrase in
+  `NEXT_PRIVATE_SIGNING_PASSPHRASE`. Keep an offline copy: a lost certificate
+  cannot be reissued for envelopes already signed.
+- SMTP at Brevo (`smtp-relay.brevo.com`, port 587, `NEXT_PRIVATE_SMTP_SECURE=false`
+  because 587 is STARTTLS) with an SMTP key of its own, sending from a domain
+  verified there (SPF, DKIM, DMARC): `noreply@reylo.fr`.
 - Monitoring on `/api/health` and the webhook delivery queue.
 - A documented incident response and key rotation procedure.
+- A DNS name for the service: `sign.reylo.fr`, in the OVH zone of `reylo.fr`
+  (`CNAME sign → keylo-documenso.fly.dev`), then
+  `fly certs add sign.reylo.fr --app keylo-documenso`.
+
+Never push a Git tag on this repository: `.github/workflows/deploy.yml` (upstream) runs
+on any tag and publishes the `release` branch.
 
 On the Reylo API:
 
 ```dotenv
 SIGNATURE_PROVIDER=documenso
-DOCUMENSO_URL=https://sign.keylo.fr
+DOCUMENSO_URL=https://sign.reylo.fr
 DOCUMENSO_API_KEY=<production token>
 DOCUMENSO_WEBHOOK_SECRET=<production secret>
 ```
+
+The production webhook, created in the Documenso UI, points to
+`https://api.reylo.fr/api/signatures/webhook` with the same secret.
 
 ## Multi-application reuse
 
@@ -121,3 +139,19 @@ missing, Documenso falls back to its own completion page.
 - The signed PDF replaces the original file in Reylo and the old object is
   removed.
 - The Reylo signature credit is captured exactly once.
+
+## Production notes
+
+- **First account.** Sign-up is closed (`NEXT_PUBLIC_DISABLE_SIGNUP=true`). Create the first administrator
+  by opening sign-up for the time of one deployment (edit `NEXT_PUBLIC_DISABLE_SIGNUP` to `false` in `fly.production.toml`, deploy, then
+  back to `true` and deploy again; a Fly secret of the same name is not relied upon, its precedence over `[env]` is untested), or by an `INSERT` reviewed beforehand. Then create the API token and the webhook in the interface.
+- **Scale to zero.** The machine stops when idle: the first request after a quiet period waits for a cold start
+  (migrations run at start). The Reylo API timeout towards `https://sign.reylo.fr` must exceed it. Test one full
+  signature cycle after a long idle period before the go.
+- **Storage region.** `NEXT_PRIVATE_UPLOAD_REGION` is the region of the Supabase project. Upload and read one PDF
+  before the go.
+- **Staging SMTP.** `NEXT_PRIVATE_SMTP_SECURE` is a Fly secret on staging: check that it is `false` on port 587
+  (`true` makes the send fail), as the example does.
+- **Buckets.** Staging is `reylo-documenso-staging`, production `keylo-documenso-production`: align the production
+  name only if the bucket does not exist yet. Staging may keep a different path-style setting if it uses another
+  storage.
