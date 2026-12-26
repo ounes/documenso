@@ -34,3 +34,25 @@ yarn-error.log*
 
 # vercel
 .vercel
+
+# Contexte de build (Fly) : tout ce que l'image n'utilise pas. Sans ces lignes, l'historique Git
+# (plusieurs centaines de Mo) et les `node_modules` imbriqués (le motif ci-dessus ne vise que la racine)
+# sont envoyés au constructeur à chaque déploiement.
+.git
+**/.git
+**/node_modules
+**/.turbo
+**/.next
+**/.react-router
+apps/remix/build
+**/coverage
+**/*.log
+.env.*
+!.env.example
+.github
+.vscode
+.devcontainer
+.agents
+.opencode
+.cursorrules
+.gitpod.yml
