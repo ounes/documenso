@@ -15,7 +15,7 @@ Incident du 26/12/2026 en staging, 21 h 50 : `P2024` (délai d'attente d'une con
 | `KEYLO_DB_CONNECTION_LIMIT` (`connection_limit`) | **10** par machine | 3 était le défaut Prisma d'un cœur. 10 couvre les requêtes web et les tâches de fond simultanées et laisse de la marge sous le pooler. À recalculer si on ajoute des machines : `floor((taille du pool du pooler − 5) / nombre de machines)`, les 5 connexions restantes servant aux migrations et à l'administration. |
 | `KEYLO_DB_POOL_TIMEOUT` (`pool_timeout`) | **20 s** | Sous rafale, une requête attend une connexion libre au lieu d'échouer à 10 s. Au-delà de 20 s, mieux vaut une erreur franche. |
 | Contrôle Fly | **`/api/live`** (sans base), intervalle 15 s, délai 5 s, grâce 60 s | Un ralentissement passager de la base ne retire plus la machine. L'état réel reste sur `/api/health` (base, certificat), qui répond en 4 s au plus et expose `database.latencyMs`. |
-| `auto_stop_machines` | **`off`** ; production `min_machines_running = 1` | Les tâches de fond exigent une machine allumée. |
+| `auto_stop_machines` | production **`off`**, `min_machines_running = 1` ; staging **`suspend`**, `0` | En production les tâches de fond exigent une machine allumée. En staging la veille limite le coût : premier appel en 25 s environ, tâches de fond arrêtées pendant la veille. |
 
 `pooler` : l'URL doit passer par le pooler Supabase (port 6543, mode transaction) ; `pgbouncer=true` est posé automatiquement quand l'URL poolée diffère de l'URL directe (`packages/prisma/helper.ts`). **Taille du pool du pooler : à relire dans la console Supabase du projet** avant de fixer `KEYLO_DB_CONNECTION_LIMIT` en production.
 
@@ -33,4 +33,13 @@ Les tâches de fond partagent le pool du trafic : le fournisseur de tâches « l
 node deploy/keylo/load-signing.mjs --urls urls.txt --concurrency 50 --base https://sign-staging.reylo.fr
 ```
 
-Seuils mesurés : voir le rapport de l'essai dans `deploy/PRODUCTION.md` de Reylo.
+Mesures du 27/12/2026 sur staging (`shared-cpu-1x`, 1 Go), 50 sessions simultanées sur 5 documents fictifs :
+
+| Essai | Réussite | Médiane | p95 |
+| --- | --- | --- | --- |
+| Vagues espacées de 6 s | 250 sur 250 | 2,5 s | 5,0 s |
+| 10 vagues enchaînées | 500 sur 500 | 17,2 s | 40,0 s |
+
+Aucune erreur `P2024`. La limite est le processeur : Fly garantit 6,25 % d'un cœur par processeur partagé, soit environ 2 ouvertures par seconde une fois les crédits de rafale épuisés.
+
+Machine de production retenue : `shared-cpu-2x`, 2 Go (12,5 % d'un cœur garantis, environ 4 ouvertures par seconde par extrapolation, **non mesuré**). Refaire l'essai dessus avant l'ouverture. Signe de saturation : `/api/live` en échec ou latence en hausse avec une base rapide.
