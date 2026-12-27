@@ -21,10 +21,11 @@ primary_region = "fra"
 [http_service]
   internal_port = 3000
   force_https = true
-  # Les envois, relances et tâches de fond tournent dans ce processus : la machine ne s'arrête pas.
-  auto_stop_machines = "off"
+  # Staging : veille automatique (décision du 27/12/2026, coût). Le premier appel réveille la machine,
+  # environ 25 s ; les tâches de fond ne tournent pas pendant la veille. Production : toujours allumée.
+  auto_stop_machines = "suspend"
   auto_start_machines = true
-  min_machines_running = 1
+  min_machines_running = 0
   processes = ["app"]
 
   [[http_service.checks]]
